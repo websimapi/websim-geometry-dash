@@ -93,6 +93,8 @@ button:hover, button:active {
     height: 40px;
     background-image: url('player_cube.png');
     background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
     bottom: 50px;
     left: 50px;
 }
@@ -170,4 +172,3 @@ button:hover, button:active {
         height: 30px;
     }
 }
-
