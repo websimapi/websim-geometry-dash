@@ -39,7 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastElementType = null; 
     let lastElementPosition = 0; 
     const GROUND_HEIGHT = 50; 
-    
+    let initialElementsCreated = false;
+
     // Audio elements - preload but don't play until user interaction
     const jumpSound = new Audio('jump.mp3');
     const crashSound = new Audio('crash.mp3');
@@ -197,13 +198,28 @@ document.addEventListener('DOMContentLoaded', () => {
     function generateLevelElements() {
         if (isGameOver) return;
         
-        const minGap = 150; 
-        const currentRightmostPosition = Math.max(
-            lastElementPosition,
-            ...obstacles.map(o => o.position),
-            ...platforms.map(p => p.position)
-        );
+        // Create initial elements when game starts
+        if (!initialElementsCreated) {
+            createInitialElements();
+            initialElementsCreated = true;
+            return;
+        }
         
+        const minGap = 150; 
+        // Find rightmost element's position
+        let currentRightmostPosition = lastElementPosition;
+        
+        if (obstacles.length > 0) {
+            const maxObstaclePosition = Math.max(...obstacles.map(o => o.position));
+            currentRightmostPosition = Math.max(currentRightmostPosition, maxObstaclePosition);
+        }
+        
+        if (platforms.length > 0) {
+            const maxPlatformPosition = Math.max(...platforms.map(p => p.position));
+            currentRightmostPosition = Math.max(currentRightmostPosition, maxPlatformPosition);
+        }
+        
+        // Check if there's enough space for new element
         if (gameArea.offsetWidth - currentRightmostPosition > minGap) {
             const rand = Math.random();
             
@@ -220,6 +236,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 createPlatformPattern();
             }
         }
+    }
+
+    // Create initial elements to start the level
+    function createInitialElements() {
+        // Add an obstacle at a fixed position to start
+        const initialObstacle = document.createElement('div');
+        initialObstacle.classList.add('obstacle', 'spike');
+        initialObstacle.style.left = `${gameArea.offsetWidth + 200}px`;
+        initialObstacle.style.bottom = `${GROUND_HEIGHT}px`;
+        gameArea.appendChild(initialObstacle);
+        
+        obstacles.push({
+            element: initialObstacle,
+            type: 'spike',
+            position: gameArea.offsetWidth + 200
+        });
+        
+        // Add a platform at a further position
+        const platformStartX = gameArea.offsetWidth + 400;
+        createSinglePlatform(platformStartX, 1);
+        
+        lastElementPosition = platformStartX;
+        lastElementType = 'platform';
     }
     
     // Check for pixel-perfect collision
@@ -369,8 +408,12 @@ document.addEventListener('DOMContentLoaded', () => {
         resetGame();
         createGround();
         
-        levelGenerationInterval = setInterval(generateLevelElements, 500);
+        // Clear any existing intervals first
+        if (levelGenerationInterval) clearInterval(levelGenerationInterval);
+        if (scoreInterval) clearInterval(scoreInterval);
         
+        // Set new intervals
+        levelGenerationInterval = setInterval(generateLevelElements, 300); // Faster generation rate
         scoreInterval = setInterval(updateScore, 100);
         
         function gameLoop() {
@@ -397,6 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
         scoreDisplay.textContent = score;
         lastElementType = null;
         lastElementPosition = 0;
+        initialElementsCreated = false;
         
         if (ground) {
             ground.remove();
