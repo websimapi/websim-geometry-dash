@@ -1,0 +1,173 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+body {
+    font-family: 'Arial', sans-serif;
+    background-color: #1a1a2e;
+    color: #ffffff;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+.game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 800px;
+    max-height: 600px;
+    overflow: hidden;
+    background-color: #16213e;
+}
+
+.screen {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+}
+
+.hidden {
+    display: none;
+}
+
+h1 {
+    font-size: 2.5rem;
+    margin-bottom: 2rem;
+    color: #00f5ff;
+    text-shadow: 0 0 10px #00adb5;
+}
+
+h2 {
+    font-size: 2rem;
+    margin-bottom: 1.5rem;
+    color: #ff5722;
+}
+
+button {
+    padding: 1rem 2rem;
+    font-size: 1.2rem;
+    background-color: #00adb5;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+    margin-top: 2rem;
+    transition: transform 0.2s, background-color 0.2s;
+}
+
+button:hover, button:active {
+    background-color: #00f5ff;
+    transform: scale(1.05);
+}
+
+#score {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 1.5rem;
+    z-index: 5;
+}
+
+#game-area {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background-color: #0f3460;
+    overflow: hidden;
+}
+
+#player {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    background-image: url('player_cube.png');
+    background-size: contain;
+    bottom: 50px;
+    left: 50px;
+}
+
+.obstacle {
+    position: absolute;
+    background-image: url('obstacle.png');
+    background-size: contain;
+    bottom: 50px;
+}
+
+.spike {
+    width: 30px;
+    height: 30px;
+}
+
+.block {
+    width: 50px;
+    height: 50px;
+}
+
+.ground {
+    position: absolute;
+    height: 50px;
+    width: 100%;
+    bottom: 0;
+    background-color: #16213e;
+    background-image: url('ground.png');
+    background-repeat: repeat-x;
+}
+
+.jump {
+    animation: jump 0.5s ease-out;
+}
+
+@keyframes jump {
+    0% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-100px) rotate(180deg); }
+    100% { transform: translateY(0) rotate(360deg); }
+}
+
+.cube-display {
+    margin: 20px 0;
+}
+
+.intro-cube {
+    width: 60px;
+    height: 60px;
+    animation: rotateCube 2s infinite linear;
+}
+
+@keyframes rotateCube {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+#final-score {
+    font-size: 1.5rem;
+    margin: 10px 0;
+}
+
+/* For mobile */
+@media (max-width: 768px) {
+    h1 {
+        font-size: 2rem;
+    }
+    
+    button {
+        padding: 0.8rem 1.6rem;
+        font-size: 1rem;
+    }
+    
+    #player {
+        width: 30px;
+        height: 30px;
+    }
+}
+
