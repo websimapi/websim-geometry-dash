@@ -218,9 +218,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         
-        const minGap = 150; 
+        // Calculate minimum gap based on game speed and score
+        const minGap = Math.max(100, 200 - (score / 50) * 20); // Gap decreases as score increases
         
-        let currentRightmostPosition = lastElementPosition;
+        // Find the rightmost element position
+        let currentRightmostPosition = 0;
         
         if (obstacles.length > 0) {
             const maxObstaclePosition = Math.max(...obstacles.map(o => o.position));
@@ -232,16 +234,21 @@ document.addEventListener('DOMContentLoaded', () => {
             currentRightmostPosition = Math.max(currentRightmostPosition, maxPlatformPosition);
         }
         
+        // If there's enough space for a new element
         if (gameArea.offsetWidth - currentRightmostPosition > minGap) {
+            // Adjust probability based on score (harder with higher score)
+            const obstacleProb = Math.min(0.7, 0.4 + (score / 100) * 0.3);
+            const platformProb = Math.min(0.8, 0.5 + (score / 200) * 0.3);
+            
             const rand = Math.random();
             
-            if (lastElementType === 'obstacle' && rand < 0.7) { 
+            if (lastElementType === 'obstacle' && rand < platformProb) { 
                 createPlatformPattern();
             }
-            else if (lastElementType === 'platform' && rand < 0.6) { 
+            else if (lastElementType === 'platform' && rand < obstacleProb) { 
                 createObstacle();
             }
-            else if (rand < 0.4) { 
+            else if (rand < 0.5) { 
                 createObstacle();
             }
             else {
@@ -252,6 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Create initial elements to start the level
     function createInitialElements() {
+        // Add a few initial elements with safe spacing
         const initialObstacle = document.createElement('div');
         initialObstacle.classList.add('obstacle', 'spike');
         initialObstacle.style.left = `${gameArea.offsetWidth + 200}px`;
@@ -267,6 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const platformStartX = gameArea.offsetWidth + 400;
         createSinglePlatform(platformStartX, 1);
         
+        // Ensure initial elements are tracked correctly
         lastElementPosition = platformStartX;
         lastElementType = 'platform';
     }
@@ -392,8 +401,16 @@ document.addEventListener('DOMContentLoaded', () => {
         score++;
         scoreDisplay.textContent = score;
         
+        // Increase game speed more gradually but steadily
         if (score % 10 === 0) {
-            gameSpeed += 0.5;
+            gameSpeed += 0.3;
+        }
+        
+        // Adjust level generation interval based on score
+        if (score % 30 === 0 && score <= 150) {
+            clearInterval(levelGenerationInterval);
+            const newInterval = Math.max(100, 300 - (score / 30) * 40);
+            levelGenerationInterval = setInterval(generateLevelElements, newInterval);
         }
     }
     
@@ -423,7 +440,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (levelGenerationInterval) clearInterval(levelGenerationInterval);
         if (scoreInterval) clearInterval(scoreInterval);
         
-        levelGenerationInterval = setInterval(generateLevelElements, 300); 
+        // Generate elements more frequently
+        levelGenerationInterval = setInterval(generateLevelElements, 200);
+        
+        // Check more frequently if we need to generate elements
+        const elementCheckInterval = setInterval(() => {
+            const shouldGenerate = obstacles.length === 0 && platforms.length === 0;
+            if (shouldGenerate) {
+                generateLevelElements();
+            }
+        }, 100);
+        
         scoreInterval = setInterval(updateScore, 100);
         
         function gameLoop() {
@@ -431,6 +458,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 moveObstacles();
                 movePlatforms();
                 requestAnimationFrame(gameLoop);
+            } else {
+                clearInterval(elementCheckInterval);
             }
         }
         
