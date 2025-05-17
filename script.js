@@ -21,6 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
     playerImg.src = 'player_cube.png';
     const obstacleImg = new Image();
     obstacleImg.src = 'obstacle.png';
+    const platformImg = new Image();
+    platformImg.src = 'platform.png';
     
     // Game variables
     let isJumping = false;
@@ -32,6 +34,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let obstacles = [];
     let ground;
     let audioInitialized = false;
+    let platforms = [];
+    let platformInterval;
     
     // Audio elements - preload but don't play until user interaction
     const jumpSound = new Audio('jump.mp3');
@@ -172,6 +176,113 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     
+    // Create platform
+    function createPlatform() {
+        if (isGameOver) return;
+        
+        const platform = document.createElement('div');
+        platform.classList.add('platform');
+        
+        // Random height for the platform (1-3 blocks high)
+        const heightLevel = Math.floor(Math.random() * 3) + 1;
+        const height = 50 + (heightLevel * 50);
+        
+        platform.style.left = `${gameArea.offsetWidth}px`;
+        platform.style.bottom = `${height - 50}px`; // Position based on height
+        gameArea.appendChild(platform);
+        
+        platforms.push({
+            element: platform,
+            type: 'platform',
+            height: height
+        });
+    }
+    
+    // Move platforms
+    function movePlatforms() {
+        platforms.forEach((platform, index) => {
+            const currentLeft = parseInt(platform.element.style.left);
+            const newLeft = currentLeft - gameSpeed;
+            
+            if (newLeft < -50) {
+                platform.element.remove();
+                platforms.splice(index, 1);
+            } else {
+                platform.element.style.left = `${newLeft}px`;
+                checkPlatformCollision(platform);
+            }
+        });
+    }
+    
+    // Check for platform collision
+    function checkPlatformCollision(platform) {
+        const playerRect = player.getBoundingClientRect();
+        const platformRect = platform.element.getBoundingClientRect();
+        
+        // First, do a quick bounding box check
+        if (
+            playerRect.left < platformRect.right &&
+            playerRect.right > platformRect.left &&
+            playerRect.top < platformRect.bottom &&
+            playerRect.bottom > platformRect.top
+        ) {
+            // Setup for pixel-perfect collision
+            const minX = Math.min(playerRect.left, platformRect.left);
+            const minY = Math.min(playerRect.top, platformRect.top);
+            const maxX = Math.max(playerRect.right, platformRect.right);
+            const maxY = Math.max(playerRect.bottom, platformRect.bottom);
+            
+            collisionCanvas.width = maxX - minX;
+            collisionCanvas.height = maxY - minY;
+            
+            // Clear canvas
+            collisionCtx.clearRect(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Draw player
+            const playerX = playerRect.left - minX;
+            const playerY = playerRect.top - minY;
+            const playerWidth = playerRect.width;
+            const playerHeight = playerRect.height;
+            
+            // Draw platform
+            const platformX = platformRect.left - minX;
+            const platformY = platformRect.top - minY;
+            const platformWidth = platformRect.width;
+            const platformHeight = platformRect.height;
+            
+            // Draw player
+            collisionCtx.globalCompositeOperation = 'source-over';
+            collisionCtx.drawImage(playerImg, playerX, playerY, playerWidth, playerHeight);
+            
+            // Get player pixel data
+            const playerData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Clear canvas again
+            collisionCtx.clearRect(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Draw platform
+            collisionCtx.drawImage(platformImg, platformX, platformY, platformWidth, platformHeight);
+            
+            // Get platform pixel data
+            const platformData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Check for pixel overlap
+            if (hasPixelOverlap(playerData.data, platformData.data)) {
+                // Check if player is landing on top of platform
+                // Use the player's vertical velocity to determine if they're falling onto the platform
+                if (playerRect.bottom < platformRect.top + 15 && isJumping) {
+                    // Player is landing on top - let them continue
+                    player.style.bottom = `${platform.height}px`;
+                    isJumping = false;
+                    player.classList.remove('jump');
+                } else {
+                    // Player hit the side of platform - game over
+                    gameOver();
+                }
+            }
+        }
+    }
+    
     // Helper function to check for pixel overlap
     function hasPixelOverlap(playerData, obstacleData) {
         // Check for overlap of non-transparent pixels
@@ -200,6 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
         isGameOver = true;
         clearInterval(obstacleInterval);
         clearInterval(scoreInterval);
+        clearInterval(platformInterval);
         
         playSound(crashSound);
         
@@ -221,6 +333,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // Create obstacles at regular intervals
         obstacleInterval = setInterval(createObstacle, 2000);
         
+        // Create platforms at intervals (less frequent than obstacles)
+        platformInterval = setInterval(() => {
+            // 40% chance to create a platform
+            if (Math.random() < 0.4) {
+                createPlatform();
+            }
+        }, 3000);
+        
         // Update score
         scoreInterval = setInterval(updateScore, 100);
         
@@ -228,6 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
         function gameLoop() {
             if (!isGameOver) {
                 moveObstacles();
+                movePlatforms();
                 requestAnimationFrame(gameLoop);
             }
         }
@@ -243,6 +364,8 @@ document.addEventListener('DOMContentLoaded', () => {
         gameSpeed = 5;
         obstacles.forEach(obstacle => obstacle.element.remove());
         obstacles = [];
+        platforms.forEach(platform => platform.element.remove());
+        platforms = [];
         scoreDisplay.textContent = score;
         
         if (ground) {
