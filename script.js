@@ -421,7 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const playerX = playerRect.left - minX;
             const playerY = playerRect.top - minY;
             const playerWidth = playerRect.width;
-            const playerHeight = playerRect.height;
+            const playerRectHeight = playerRect.height; 
             
             const platformX = platformRect.left - minX;
             const platformY = platformRect.top - minY;
@@ -429,7 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformHeight = platformRect.height;
             
             collisionCtx.globalCompositeOperation = 'source-over';
-            collisionCtx.drawImage(playerImg, playerX, playerY, playerWidth, playerHeight);
+            collisionCtx.drawImage(playerImg, playerX, playerY, playerWidth, playerRectHeight);
             
             const playerData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
@@ -454,7 +454,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const newBottom = gameAreaRect.height - platformTopRelativeToGameArea;
                     
                     player.style.bottom = `${newBottom}px`;
-                    playerHeight = newBottom;
+                    playerHeight = newBottom; 
                     isFalling = false;
                     
                     if (player.classList.contains('jump')) {
