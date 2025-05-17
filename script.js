@@ -10,6 +10,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const gameArea = document.getElementById('game-area');
     const player = document.getElementById('player');
     
+    // Create collision detection canvas (hidden)
+    const collisionCanvas = document.createElement('canvas');
+    const collisionCtx = collisionCanvas.getContext('2d');
+    collisionCanvas.style.display = 'none';
+    document.body.appendChild(collisionCanvas);
+    
+    // Load images for collision detection
+    const playerImg = new Image();
+    playerImg.src = 'player_cube.png';
+    const obstacleImg = new Image();
+    obstacleImg.src = 'obstacle.png';
+    
     // Game variables
     let isJumping = false;
     let isGameOver = false;
@@ -98,19 +110,78 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     
-    // Check collision
+    // Check for pixel-perfect collision
     function checkCollision(obstacle) {
         const playerRect = player.getBoundingClientRect();
         const obstacleRect = obstacle.element.getBoundingClientRect();
         
+        // First, do a quick bounding box check for performance
         if (
             playerRect.left < obstacleRect.right &&
             playerRect.right > obstacleRect.left &&
             playerRect.top < obstacleRect.bottom &&
             playerRect.bottom > obstacleRect.top
         ) {
-            gameOver();
+            // If bounding boxes intersect, do pixel-perfect collision detection
+            // Set canvas size to match the bounding area of both elements
+            const minX = Math.min(playerRect.left, obstacleRect.left);
+            const minY = Math.min(playerRect.top, obstacleRect.top);
+            const maxX = Math.max(playerRect.right, obstacleRect.right);
+            const maxY = Math.max(playerRect.bottom, obstacleRect.bottom);
+            
+            collisionCanvas.width = maxX - minX;
+            collisionCanvas.height = maxY - minY;
+            
+            // Clear canvas
+            collisionCtx.clearRect(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Draw player on canvas with transparency
+            const playerX = playerRect.left - minX;
+            const playerY = playerRect.top - minY;
+            const playerWidth = playerRect.width;
+            const playerHeight = playerRect.height;
+            
+            // Draw obstacle on canvas with a different color
+            const obstacleX = obstacleRect.left - minX;
+            const obstacleY = obstacleRect.top - minY;
+            const obstacleWidth = obstacleRect.width;
+            const obstacleHeight = obstacleRect.height;
+            
+            // Draw player
+            collisionCtx.globalCompositeOperation = 'source-over';
+            collisionCtx.drawImage(playerImg, playerX, playerY, playerWidth, playerHeight);
+            
+            // Get player pixel data
+            const playerData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Clear canvas again
+            collisionCtx.clearRect(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Draw obstacle
+            collisionCtx.drawImage(obstacleImg, obstacleX, obstacleY, obstacleWidth, obstacleHeight);
+            
+            // Get obstacle pixel data
+            const obstacleData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
+            
+            // Check for pixel overlap
+            const pixelCollision = hasPixelOverlap(playerData.data, obstacleData.data);
+            
+            if (pixelCollision) {
+                gameOver();
+            }
         }
+    }
+    
+    // Helper function to check for pixel overlap
+    function hasPixelOverlap(playerData, obstacleData) {
+        // Check for overlap of non-transparent pixels
+        for (let i = 3; i < playerData.length; i += 4) {
+            // If both pixels at this position are not transparent (alpha > 0)
+            if (playerData[i] > 50 && obstacleData[i] > 50) {
+                return true;
+            }
+        }
+        return false;
     }
     
     // Update score
