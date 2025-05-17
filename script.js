@@ -373,14 +373,26 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
             if (hasPixelOverlap(playerData.data, platformData.data)) {
-                if (playerRect.bottom < platformRect.top + platformRect.height/2) {
+                // Calculate the center positions
+                const playerCenterY = playerRect.top + playerRect.height / 2;
+                const platformTop = platformRect.top;
+                
+                // Check if player is landing on top (player's bottom near platform's top and center above platform top)
+                if (playerRect.bottom <= platformTop + 10 && playerCenterY < platformTop) {
+                    // Land on top - safe landing
                     player.style.bottom = `${platform.height}px`;
                     isJumping = false;
                     player.classList.remove('jump');
                 } 
-                else if (playerRect.bottom > platformRect.top + platformRect.height/2 && 
-                        (playerRect.right > platformRect.left + 5 && playerRect.left < platformRect.right - 5)) {
-                    gameOver();
+                // Side collision - if not landing from top, it's a side collision
+                else {
+                    // Check horizontal overlap to confirm it's a side collision
+                    const significantHorizontalOverlap = 
+                        (playerRect.right > platformRect.left + 5 && playerRect.left < platformRect.right - 5);
+                        
+                    if (significantHorizontalOverlap) {
+                        gameOver();
+                    }
                 }
             }
         }
