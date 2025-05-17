@@ -109,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function createPlatformPattern() {
         if (isGameOver) return;
         
-        const patternType = Math.floor(Math.random() * 4); 
+        const patternType = Math.floor(Math.random() * 5); 
         const startX = gameArea.offsetWidth;
         
         switch (patternType) {
@@ -117,22 +117,36 @@ document.addEventListener('DOMContentLoaded', () => {
                 createSinglePlatform(startX, 1);
                 break;
             case 1: 
-                const rowLength = Math.floor(Math.random() * 3) + 2; 
+                const rowLength = Math.floor(Math.random() * 4) + 2; 
                 const rowHeight = Math.floor(Math.random() * 2) + 1; 
                 for (let i = 0; i < rowLength; i++) {
-                    createSinglePlatform(startX + (i * 50), rowHeight);
+                    createSinglePlatform(startX + (i * 40), rowHeight); 
                 }
                 break;
             case 2: 
                 const stepsUp = Math.floor(Math.random() * 2) + 2; 
                 for (let i = 0; i < stepsUp; i++) {
-                    createSinglePlatform(startX + (i * 60), i + 1);
+                    createSinglePlatform(startX + (i * 50), i + 1);
                 }
                 break;
             case 3: 
                 const stepsDown = Math.floor(Math.random() * 2) + 2; 
                 for (let i = 0; i < stepsDown; i++) {
-                    createSinglePlatform(startX + (i * 60), stepsDown - i);
+                    createSinglePlatform(startX + (i * 50), stepsDown - i);
+                }
+                break;
+            case 4:
+                const blockCount = Math.floor(Math.random() * 3) + 3; 
+                const gaps = [0]; 
+                
+                for (let i = 1; i < blockCount; i++) {
+                    const randomGap = Math.random() < 0.3 ? Math.floor(Math.random() * 30) + 20 : 0;
+                    gaps.push(gaps[i-1] + 40 + randomGap); 
+                }
+                
+                const height = Math.floor(Math.random() * 3) + 1;
+                for (let i = 0; i < blockCount; i++) {
+                    createSinglePlatform(startX + gaps[i], height);
                 }
                 break;
         }
@@ -146,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const platform = document.createElement('div');
         platform.classList.add('platform');
         
-        const height = GROUND_HEIGHT + (heightLevel * 50);
+        const height = GROUND_HEIGHT + ((heightLevel - 1) * 40); 
         
         platform.style.left = `${posX}px`;
         platform.style.bottom = `${height}px`; 
@@ -198,7 +212,6 @@ document.addEventListener('DOMContentLoaded', () => {
     function generateLevelElements() {
         if (isGameOver) return;
         
-        // Create initial elements when game starts
         if (!initialElementsCreated) {
             createInitialElements();
             initialElementsCreated = true;
@@ -206,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         const minGap = 150; 
-        // Find rightmost element's position
+        
         let currentRightmostPosition = lastElementPosition;
         
         if (obstacles.length > 0) {
@@ -219,17 +232,16 @@ document.addEventListener('DOMContentLoaded', () => {
             currentRightmostPosition = Math.max(currentRightmostPosition, maxPlatformPosition);
         }
         
-        // Check if there's enough space for new element
         if (gameArea.offsetWidth - currentRightmostPosition > minGap) {
             const rand = Math.random();
             
-            if (lastElementType === 'obstacle' && rand < 0.6) {
+            if (lastElementType === 'obstacle' && rand < 0.7) { 
                 createPlatformPattern();
             }
-            else if (lastElementType === 'platform' && rand < 0.7) {
+            else if (lastElementType === 'platform' && rand < 0.6) { 
                 createObstacle();
             }
-            else if (rand < 0.5) {
+            else if (rand < 0.4) { 
                 createObstacle();
             }
             else {
@@ -240,7 +252,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Create initial elements to start the level
     function createInitialElements() {
-        // Add an obstacle at a fixed position to start
         const initialObstacle = document.createElement('div');
         initialObstacle.classList.add('obstacle', 'spike');
         initialObstacle.style.left = `${gameArea.offsetWidth + 200}px`;
@@ -253,7 +264,6 @@ document.addEventListener('DOMContentLoaded', () => {
             position: gameArea.offsetWidth + 200
         });
         
-        // Add a platform at a further position
         const platformStartX = gameArea.offsetWidth + 400;
         createSinglePlatform(platformStartX, 1);
         
@@ -354,11 +364,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
             if (hasPixelOverlap(playerData.data, platformData.data)) {
-                if (playerRect.bottom < platformRect.top + 15 && isJumping) {
+                if (playerRect.bottom < platformRect.top + platformRect.height/2) {
                     player.style.bottom = `${platform.height}px`;
                     isJumping = false;
                     player.classList.remove('jump');
-                } else {
+                } 
+                else if (playerRect.bottom > platformRect.top + platformRect.height/2 && 
+                        (playerRect.right > platformRect.left + 5 && playerRect.left < platformRect.right - 5)) {
                     gameOver();
                 }
             }
@@ -408,12 +420,10 @@ document.addEventListener('DOMContentLoaded', () => {
         resetGame();
         createGround();
         
-        // Clear any existing intervals first
         if (levelGenerationInterval) clearInterval(levelGenerationInterval);
         if (scoreInterval) clearInterval(scoreInterval);
         
-        // Set new intervals
-        levelGenerationInterval = setInterval(generateLevelElements, 300); // Faster generation rate
+        levelGenerationInterval = setInterval(generateLevelElements, 300); 
         scoreInterval = setInterval(updateScore, 100);
         
         function gameLoop() {
