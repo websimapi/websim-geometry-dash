@@ -373,35 +373,29 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
             if (hasPixelOverlap(playerData.data, platformData.data)) {
-                // Calculate the vertical and horizontal positions
                 const playerBottomY = playerRect.bottom;
                 const playerCenterY = playerRect.top + playerRect.height / 2;
                 const platformTop = platformRect.top;
                 
-                // Improved landing detection:
-                // 1. Player's bottom is close to platform top (was landing or about to land)
-                // 2. Player's vertical center is above platform top (majority of player is above platform)
-                // 3. Player was moving downward (checking if jump animation is ending or not active)
-                const isLanding = 
+                const isGeometricLanding =
                     (playerBottomY <= platformTop + 20) && 
-                    (playerCenterY < platformTop + 10) &&
-                    (!player.classList.contains('jump') || isJumping === false);
+                    (playerCenterY < platformTop + 10);
                     
-                if (isLanding) {
-                    // Safe landing - position player directly on top of platform
+                if (isGeometricLanding) {
                     const gameAreaRect = gameArea.getBoundingClientRect();
                     const platformTopRelativeToGameArea = platformTop - gameAreaRect.top;
                     const newBottom = gameAreaRect.height - platformTopRelativeToGameArea;
                     
                     player.style.bottom = `${newBottom}px`;
                     
-                    // Ensure we're not in jumping state
-                    isJumping = false;
-                    player.classList.remove('jump');
+                    if (player.classList.contains('jump')) {
+                        player.classList.remove('jump');
+                    }
+                    if (isJumping) {
+                        isJumping = false;
+                    }
                 } 
                 else {
-                    // Side collision only if significant horizontal overlap
-                    // and vertical position doesn't indicate landing
                     const significantHorizontalOverlap = 
                         (playerRect.right > platformRect.left + 10) && 
                         (playerRect.left < platformRect.right - 10);
@@ -429,12 +423,10 @@ document.addEventListener('DOMContentLoaded', () => {
         score++;
         scoreDisplay.textContent = score;
         
-        // Increase game speed more gradually but steadily
         if (score % 10 === 0) {
             gameSpeed += 0.3;
         }
         
-        // Adjust level generation interval based on score
         if (score % 30 === 0 && score <= 150) {
             clearInterval(levelGenerationInterval);
             const newInterval = Math.max(100, 300 - (score / 30) * 40);
@@ -468,10 +460,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (levelGenerationInterval) clearInterval(levelGenerationInterval);
         if (scoreInterval) clearInterval(scoreInterval);
         
-        // Generate elements more frequently
         levelGenerationInterval = setInterval(generateLevelElements, 200);
         
-        // Check more frequently if we need to generate elements
         const elementCheckInterval = setInterval(() => {
             const shouldGenerate = obstacles.length === 0 && platforms.length === 0;
             if (shouldGenerate) {
