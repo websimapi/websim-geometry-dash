@@ -19,6 +19,27 @@ document.addEventListener('DOMContentLoaded', () => {
     let scoreInterval;
     let obstacles = [];
     let ground;
+    let audioInitialized = false;
+    
+    // Audio elements - preload but don't play until user interaction
+    const jumpSound = new Audio('jump.mp3');
+    const crashSound = new Audio('crash.mp3');
+    const startSound = new Audio('start.mp3');
+    
+    // Initialize audio after user interaction
+    function initializeAudio() {
+        if (!audioInitialized) {
+            // Create a user gesture to enable audio
+            jumpSound.volume = 0; // silent
+            jumpSound.play().then(() => {
+                jumpSound.pause();
+                jumpSound.volume = 1;
+                audioInitialized = true;
+            }).catch(error => {
+                console.log("Audio still not available:", error);
+            });
+        }
+    }
     
     // Create ground
     function createGround() {
@@ -32,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isJumping && !isGameOver) {
             isJumping = true;
             player.classList.add('jump');
-            playSound('jump.mp3');
+            playSound(jumpSound);
             
             setTimeout(() => {
                 player.classList.remove('jump');
@@ -109,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
         clearInterval(obstacleInterval);
         clearInterval(scoreInterval);
         
-        playSound('crash.mp3');
+        playSound(crashSound);
         
         finalScoreDisplay.textContent = `Score: ${score}`;
         gameScreen.classList.add('hidden');
@@ -122,6 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
         gameScreen.classList.remove('hidden');
         gameOverScreen.classList.add('hidden');
         
+        initializeAudio(); // Make sure audio is initialized
         resetGame();
         createGround();
         
@@ -140,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         gameLoop();
-        playSound('start.mp3');
+        playSound(startSound);
     }
     
     // Reset game
@@ -157,15 +179,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     
-    // Play sound
-    function playSound(soundFile) {
-        const sound = new Audio(soundFile);
-        sound.play();
+    // Play sound safely
+    function playSound(sound) {
+        if (audioInitialized) {
+            // Clone the audio to allow overlapping sounds
+            const soundClone = sound.cloneNode();
+            soundClone.play().catch(error => {
+                console.log("Could not play sound:", error);
+            });
+        }
     }
     
     // Event Listeners
     startButton.addEventListener('click', startGame);
     restartButton.addEventListener('click', startGame);
+    
+    // Try to initialize audio on any user interaction with the page
+    document.addEventListener('click', initializeAudio, { once: true });
+    document.addEventListener('touchstart', initializeAudio, { once: true });
+    document.addEventListener('keydown', initializeAudio, { once: true });
     
     // Jump on click/tap
     document.addEventListener('click', jump);
@@ -176,4 +208,3 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
-
