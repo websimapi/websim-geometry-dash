@@ -373,22 +373,38 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
             if (hasPixelOverlap(playerData.data, platformData.data)) {
-                // Calculate the center positions
+                // Calculate the vertical and horizontal positions
+                const playerBottomY = playerRect.bottom;
                 const playerCenterY = playerRect.top + playerRect.height / 2;
                 const platformTop = platformRect.top;
                 
-                // Check if player is landing on top (player's bottom near platform's top and center above platform top)
-                if (playerRect.bottom <= platformTop + 10 && playerCenterY < platformTop) {
-                    // Land on top - safe landing
-                    player.style.bottom = `${platform.height}px`;
+                // Improved landing detection:
+                // 1. Player's bottom is close to platform top (was landing or about to land)
+                // 2. Player's vertical center is above platform top (majority of player is above platform)
+                // 3. Player was moving downward (checking if jump animation is ending or not active)
+                const isLanding = 
+                    (playerBottomY <= platformTop + 20) && 
+                    (playerCenterY < platformTop + 10) &&
+                    (!player.classList.contains('jump') || isJumping === false);
+                    
+                if (isLanding) {
+                    // Safe landing - position player directly on top of platform
+                    const gameAreaRect = gameArea.getBoundingClientRect();
+                    const platformTopRelativeToGameArea = platformTop - gameAreaRect.top;
+                    const newBottom = gameAreaRect.height - platformTopRelativeToGameArea;
+                    
+                    player.style.bottom = `${newBottom}px`;
+                    
+                    // Ensure we're not in jumping state
                     isJumping = false;
                     player.classList.remove('jump');
                 } 
-                // Side collision - if not landing from top, it's a side collision
                 else {
-                    // Check horizontal overlap to confirm it's a side collision
+                    // Side collision only if significant horizontal overlap
+                    // and vertical position doesn't indicate landing
                     const significantHorizontalOverlap = 
-                        (playerRect.right > platformRect.left + 5 && playerRect.left < platformRect.right - 5);
+                        (playerRect.right > platformRect.left + 10) && 
+                        (playerRect.left < platformRect.right - 10);
                         
                     if (significantHorizontalOverlap) {
                         gameOver();
