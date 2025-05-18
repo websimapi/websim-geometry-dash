@@ -42,6 +42,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastElementPosition = 0; 
     const GROUND_HEIGHT = 50; 
     let initialElementsCreated = false;
+    // Gravity physics variables
+    let verticalVelocity = 0;
+    const GRAVITY = 0.4;
+    const TERMINAL_VELOCITY = 12;
 
     // Audio elements - preload but don't play until user interaction
     const jumpSound = new Audio('jump.mp3');
@@ -73,6 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function jump() {
         if (!isJumping && !isGameOver) {
             isJumping = true;
+            verticalVelocity = 0; // Reset vertical velocity when jumping
             player.classList.add('jump');
             playSound(jumpSound);
             
@@ -423,38 +428,12 @@ document.addEventListener('DOMContentLoaded', () => {
         return false;
     }
     
-    // Update score
-    function updateScore() {
-        score++;
-        scoreDisplay.textContent = score;
-        
-        if (score % 10 === 0) {
-            gameSpeed += 0.3;
-        }
-        
-        if (score % 30 === 0 && score <= 150) {
-            clearInterval(levelGenerationInterval);
-            const newInterval = Math.max(100, 300 - (score / 30) * 40);
-            levelGenerationInterval = setInterval(generateLevelElements, newInterval);
-        }
-    }
-    
-    // Game over
-    function gameOver() {
-        isGameOver = true;
-        clearInterval(scoreInterval);
-        clearInterval(levelGenerationInterval);
-        
-        playSound(crashSound);
-        
-        finalScoreDisplay.textContent = `Score: ${score}`;
-        gameScreen.classList.add('hidden');
-        gameOverScreen.classList.remove('hidden');
-    }
-    
     // Apply gravity
     function applyGravity() {
-        if (isJumping || isGameOver) return;
+        if (isGameOver) return;
+        
+        // During jump animation, don't apply additional gravity
+        if (isJumping && player.classList.contains('jump')) return;
         
         const playerRect = player.getBoundingClientRect();
         const playerBottom = parseInt(player.style.bottom) || GROUND_HEIGHT;
@@ -486,30 +465,55 @@ document.addEventListener('DOMContentLoaded', () => {
         if (playerBottom > highestPlatformBottom && !isOnPlatform) {
             if (!isFalling) {
                 isFalling = true;
+                verticalVelocity = 1; // Initial fall velocity
+            } else {
+                // Apply acceleration due to gravity, capped at terminal velocity
+                verticalVelocity = Math.min(verticalVelocity + GRAVITY, TERMINAL_VELOCITY);
             }
             
-            // Gravity effect - fall speed
-            const fallSpeed = 6;
-            const newBottom = Math.max(highestPlatformBottom, playerBottom - fallSpeed);
+            // Apply the calculated velocity to move player down
+            const newBottom = Math.max(highestPlatformBottom, playerBottom - verticalVelocity);
             player.style.bottom = `${newBottom}px`;
             
             // Check if we've landed
             if (newBottom === highestPlatformBottom) {
                 isFalling = false;
+                verticalVelocity = 0; // Reset velocity on landing
             }
+        } else {
+            // Reset when standing on ground or platform
+            isFalling = false;
+            verticalVelocity = 0;
+        }
+    }
+
+    // Update score
+    function updateScore() {
+        score++;
+        scoreDisplay.textContent = score;
+        
+        if (score % 10 === 0) {
+            gameSpeed += 0.3;
+        }
+        
+        if (score % 30 === 0 && score <= 150) {
+            clearInterval(levelGenerationInterval);
+            const newInterval = Math.max(100, 300 - (score / 30) * 40);
+            levelGenerationInterval = setInterval(generateLevelElements, newInterval);
         }
     }
     
-    // Function for game loop
-    function gameLoop() {
-        if (!isGameOver) {
-            moveObstacles();
-            movePlatforms();
-            applyGravity();
-            requestAnimationFrame(gameLoop);
-        } else {
-            clearInterval(elementCheckInterval);
-        }
+    // Game over
+    function gameOver() {
+        isGameOver = true;
+        clearInterval(scoreInterval);
+        clearInterval(levelGenerationInterval);
+        
+        playSound(crashSound);
+        
+        finalScoreDisplay.textContent = `Score: ${score}`;
+        gameScreen.classList.add('hidden');
+        gameOverScreen.classList.remove('hidden');
     }
     
     // Reset game
@@ -527,6 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
         lastElementType = null;
         lastElementPosition = 0;
         initialElementsCreated = false;
+        verticalVelocity = 0;
         
         if (ground) {
             ground.remove();
@@ -571,6 +576,18 @@ document.addEventListener('DOMContentLoaded', () => {
             soundClone.play().catch(error => {
                 console.log("Could not play sound:", error);
             });
+        }
+    }
+    
+    // Game loop
+    function gameLoop() {
+        if (!isGameOver) {
+            moveObstacles();
+            movePlatforms();
+            applyGravity();
+            requestAnimationFrame(gameLoop);
+        } else {
+            clearInterval(elementCheckInterval);
         }
     }
     
