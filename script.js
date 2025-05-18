@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let audioInitialized = false;
     let platforms = [];
     let levelGenerationInterval;
+    let elementCheckInterval;
     let lastElementType = null; 
     let lastElementPosition = 0; 
     const GROUND_HEIGHT = 50; 
@@ -546,10 +547,11 @@ document.addEventListener('DOMContentLoaded', () => {
         
         if (levelGenerationInterval) clearInterval(levelGenerationInterval);
         if (scoreInterval) clearInterval(scoreInterval);
+        if (elementCheckInterval) clearInterval(elementCheckInterval);
         
         levelGenerationInterval = setInterval(generateLevelElements, 200);
         
-        const elementCheckInterval = setInterval(() => {
+        elementCheckInterval = setInterval(() => {
             const shouldGenerate = obstacles.length === 0 && platforms.length === 0;
             if (shouldGenerate) {
                 generateLevelElements();
