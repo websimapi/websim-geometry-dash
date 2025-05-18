@@ -106,7 +106,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const obstacle = document.createElement('div');
         obstacle.classList.add('obstacle');
         
-        const type = Math.random() > 0.5 ? 'spike' : 'block';
+        // Early levels have mostly blocks, later levels have more spikes
+        let type;
+        if (score < 30) {
+            type = Math.random() > 0.7 ? 'spike' : 'block';
+        } else if (score < 100) {
+            type = Math.random() > 0.5 ? 'spike' : 'block';
+        } else {
+            type = Math.random() > 0.3 ? 'spike' : 'block';
+        }
+        
         obstacle.classList.add(type);
         
         obstacle.style.left = `${gameArea.offsetWidth}px`;
@@ -127,42 +136,83 @@ document.addEventListener('DOMContentLoaded', () => {
     function createPlatformPattern() {
         if (isGameOver) return;
         
-        const patternType = Math.floor(Math.random() * 5); 
+        // Pattern selection changes with score
+        let patternType;
         const startX = gameArea.offsetWidth;
         
+        // Level 1 (score 0-30): Mostly flat platforms and simple steps
+        if (score < 30) {
+            patternType = Math.random() > 0.7 ? Math.floor(Math.random() * 3) : 1; // Favor pattern 1 (flat platforms)
+        }
+        // Level 2 (score 30-70): More varied patterns
+        else if (score < 70) {
+            patternType = Math.floor(Math.random() * 4); 
+        }
+        // Level 3 (score 70+): All patterns with more complex variations
+        else {
+            patternType = Math.floor(Math.random() * 5);
+        }
+        
         switch (patternType) {
-            case 0: 
+            case 0: // Single platform
                 createSinglePlatform(startX, 1);
                 break;
-            case 1: 
-                const rowLength = Math.floor(Math.random() * 4) + 2; 
-                const rowHeight = Math.floor(Math.random() * 2) + 1; 
+                
+            case 1: // Flat row of platforms (beginner friendly)
+                const rowLength = score < 30 ? 
+                    Math.floor(Math.random() * 2) + 3 : // 3-4 platforms in a row for beginners
+                    Math.floor(Math.random() * 3) + 2;  // 2-4 platforms for later
+                    
+                const rowHeight = score < 50 ? 
+                    1 : // Always on ground level for beginners
+                    Math.floor(Math.random() * 2) + 1; // Can be higher later
+                    
+                // Create a row with consistent spacing for beginners
+                const gap = score < 30 ? 0 : Math.random() < 0.3 ? 20 : 0;
+                
                 for (let i = 0; i < rowLength; i++) {
-                    createSinglePlatform(startX + (i * 40), rowHeight); 
+                    createSinglePlatform(startX + (i * (40 + gap)), rowHeight);
                 }
                 break;
-            case 2: 
-                const stepsUp = Math.floor(Math.random() * 2) + 2; 
+                
+            case 2: // Steps going up
+                const stepsUp = score < 50 ? 
+                    2 : // Easier, fewer steps for beginners
+                    Math.floor(Math.random() * 3) + 2; // 2-4 steps later
+                    
                 for (let i = 0; i < stepsUp; i++) {
                     createSinglePlatform(startX + (i * 50), i + 1);
                 }
                 break;
-            case 3: 
-                const stepsDown = Math.floor(Math.random() * 2) + 2; 
+                
+            case 3: // Steps going down
+                const stepsDown = score < 50 ? 
+                    2 : // Easier, fewer steps for beginners
+                    Math.floor(Math.random() * 3) + 2; // 2-4 steps later
+                    
                 for (let i = 0; i < stepsDown; i++) {
                     createSinglePlatform(startX + (i * 50), stepsDown - i);
                 }
                 break;
-            case 4:
-                const blockCount = Math.floor(Math.random() * 3) + 3; 
-                const gaps = [0]; 
+                
+            case 4: // Advanced pattern - irregular platforms with gaps
+                const blockCount = Math.floor(Math.random() * 4) + 3; // 3-6 platforms
+                const gaps = [0];
                 
                 for (let i = 1; i < blockCount; i++) {
-                    const randomGap = Math.random() < 0.3 ? Math.floor(Math.random() * 30) + 20 : 0;
-                    gaps.push(gaps[i-1] + 40 + randomGap); 
+                    // Higher scores have more chance of gaps and larger gaps
+                    const gapChance = 0.3 + (score / 300); // Increases from 0.3 to 0.6
+                    const maxGapSize = 20 + Math.min(50, score / 3); // Increases from 20 to 70
+                    
+                    const randomGap = Math.random() < gapChance ? 
+                        Math.floor(Math.random() * maxGapSize) + 20 : 0;
+                    gaps.push(gaps[i-1] + 40 + randomGap);
                 }
                 
-                const height = Math.floor(Math.random() * 3) + 1;
+                // Higher scores can have higher platforms
+                const maxHeight = Math.min(4, 1 + Math.floor(score / 80));
+                const height = Math.floor(Math.random() * maxHeight) + 1;
+                
                 for (let i = 0; i < blockCount; i++) {
                     createSinglePlatform(startX + gaps[i], height);
                 }
@@ -236,8 +286,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         
-        // Calculate minimum gap based on game speed and score
-        const minGap = Math.max(100, 200 - (score / 50) * 20); // Gap decreases as score increases
+        // Calculate minimum gap based on game speed and score - more space at start
+        let minGap;
+        if (score < 30) {
+            minGap = 180; // More space between elements for beginners
+        } else if (score < 100) {
+            minGap = Math.max(120, 180 - (score / 50) * 20);
+        } else {
+            minGap = Math.max(80, 120 - ((score - 100) / 100) * 20);
+        }
         
         // Find the rightmost element position
         let currentRightmostPosition = 0;
@@ -254,19 +311,45 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // If there's enough space for a new element
         if (gameArea.offsetWidth - currentRightmostPosition > minGap) {
-            // Adjust probability based on score (harder with higher score)
-            const obstacleProb = Math.min(0.7, 0.4 + (score / 100) * 0.3);
-            const platformProb = Math.min(0.8, 0.5 + (score / 200) * 0.3);
+            // Adjust probability based on score and progression
+            let obstacleProb, platformProb;
+            
+            // Level 1: More platforms, fewer obstacles
+            if (score < 30) {
+                obstacleProb = 0.25;
+                platformProb = 0.85;
+            }
+            // Level 2: More balanced
+            else if (score < 70) {
+                obstacleProb = 0.4;
+                platformProb = 0.7;
+            }
+            // Level 3: More challenging with more obstacles
+            else if (score < 120) {
+                obstacleProb = 0.55;
+                platformProb = 0.6;
+            }
+            // Level 4: Even more challenging
+            else {
+                obstacleProb = Math.min(0.7, 0.55 + (score - 120) / 200);
+                platformProb = Math.max(0.4, 0.6 - (score - 120) / 300);
+            }
             
             const rand = Math.random();
             
-            if (lastElementType === 'obstacle' && rand < platformProb) { 
+            // Early game favors platforms over obstacles
+            if (score < 20 && platforms.length < 3) {
                 createPlatformPattern();
             }
-            else if (lastElementType === 'platform' && rand < obstacleProb) { 
+            // Balance pattern creation based on what was last created
+            else if (lastElementType === 'obstacle' && rand < platformProb) {
+                createPlatformPattern();
+            }
+            else if (lastElementType === 'platform' && rand < obstacleProb) {
                 createObstacle();
             }
-            else if (rand < 0.5) { 
+            // Default random selection
+            else if (rand < 0.5) {
                 createObstacle();
             }
             else {
@@ -277,24 +360,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Create initial elements to start the level
     function createInitialElements() {
-        // Add a few initial elements with safe spacing
+        // First create a safer starting area with platforms
+        const safeStartDistance = 200;
+        const initialPlatformCount = 5;
+        
+        // Create a row of basic platforms for an easy start
+        for (let i = 0; i < initialPlatformCount; i++) {
+            createSinglePlatform(gameArea.offsetWidth + safeStartDistance + (i * 100), 1);
+        }
+        
+        // First obstacle appears after the safe start area
         const initialObstacle = document.createElement('div');
-        initialObstacle.classList.add('obstacle', 'spike');
-        initialObstacle.style.left = `${gameArea.offsetWidth + 200}px`;
+        initialObstacle.classList.add('obstacle', 'block'); // Use block (less dangerous) as first obstacle
+        initialObstacle.style.left = `${gameArea.offsetWidth + safeStartDistance + (initialPlatformCount * 100) + 100}px`;
         initialObstacle.style.bottom = `${GROUND_HEIGHT}px`;
         gameArea.appendChild(initialObstacle);
         
         obstacles.push({
             element: initialObstacle,
-            type: 'spike',
-            position: gameArea.offsetWidth + 200
+            type: 'block',
+            position: gameArea.offsetWidth + safeStartDistance + (initialPlatformCount * 100) + 100
         });
         
-        const platformStartX = gameArea.offsetWidth + 400;
-        createSinglePlatform(platformStartX, 1);
+        // Add more platforms after the first obstacle
+        for (let i = 0; i < 3; i++) {
+            createSinglePlatform(
+                gameArea.offsetWidth + safeStartDistance + (initialPlatformCount * 100) + 200 + (i * 80), 
+                1
+            );
+        }
         
         // Ensure initial elements are tracked correctly
-        lastElementPosition = platformStartX;
+        lastElementPosition = gameArea.offsetWidth + 800; // Approximate end of initial sequence
         lastElementType = 'platform';
     }
     
@@ -440,28 +537,36 @@ document.addEventListener('DOMContentLoaded', () => {
         score++;
         scoreDisplay.textContent = score;
         
-        if (score % 10 === 0) {
-            gameSpeed += 0.3;
+        // Speed increases with score but more gradually at the beginning
+        if (score < 30) {
+            // Slower speed increases for beginners
+            if (score % 15 === 0) gameSpeed += 0.2;
+        } else if (score < 100) {
+            // Medium speed increases
+            if (score % 10 === 0) gameSpeed += 0.3;
+        } else {
+            // Faster speed increases at higher scores
+            if (score % 10 === 0) gameSpeed += 0.4;
         }
         
-        if (score % 30 === 0 && score <= 150) {
+        // Adjust level generation interval based on score
+        if (score % 30 === 0 || score === 15 || score === 50 || score === 80 || score === 120) {
             clearInterval(levelGenerationInterval);
-            const newInterval = Math.max(100, 300 - (score / 30) * 40);
+            
+            // More frequent generation as score increases
+            let newInterval;
+            if (score < 30) {
+                newInterval = 300; // Slower generation for beginners
+            } else if (score < 80) {
+                newInterval = 250;
+            } else if (score < 150) {
+                newInterval = 200;
+            } else {
+                newInterval = Math.max(100, 200 - ((score - 150) / 100) * 50);
+            }
+            
             levelGenerationInterval = setInterval(generateLevelElements, newInterval);
         }
-    }
-    
-    // Game over
-    function gameOver() {
-        isGameOver = true;
-        clearInterval(scoreInterval);
-        clearInterval(levelGenerationInterval);
-        
-        playSound(crashSound);
-        
-        finalScoreDisplay.textContent = `Score: ${score}`;
-        gameScreen.classList.add('hidden');
-        gameOverScreen.classList.remove('hidden');
     }
     
     // Apply physics
@@ -638,4 +743,17 @@ document.addEventListener('DOMContentLoaded', () => {
             jump();
         }
     });
+    
+    // Game over
+    function gameOver() {
+        isGameOver = true;
+        clearInterval(scoreInterval);
+        clearInterval(levelGenerationInterval);
+        
+        playSound(crashSound);
+        
+        finalScoreDisplay.textContent = `Score: ${score}`;
+        gameScreen.classList.add('hidden');
+        gameOverScreen.classList.remove('hidden');
+    }
 });
