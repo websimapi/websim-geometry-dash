@@ -10,6 +10,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const gameArea = document.getElementById('game-area');
     const player = document.getElementById('player');
     
+    // Background parallax elements
+    const bgLayers = {
+        stars: document.getElementById('bg-stars'),
+        farCity: document.getElementById('bg-far-city'),
+        midCity: document.getElementById('bg-mid-city'),
+        nearCity: document.getElementById('bg-near-city'),
+        grid: document.getElementById('bg-grid')
+    };
+    
     // Create collision detection canvas (hidden)
     const collisionCanvas = document.createElement('canvas');
     const collisionCtx = collisionCanvas.getContext('2d');
@@ -43,6 +52,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const GROUND_HEIGHT = 50; 
     let initialElementsCreated = false;
     
+    // Background parallax variables
+    let bgPositions = {
+        stars: 0,
+        farCity: 0,
+        midCity: 0,
+        nearCity: 0,
+        grid: 0
+    };
+    
     // Physics variables
     let jumpCount = 0;
     let verticalVelocity = 0;
@@ -55,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const jumpSound = new Audio('jump.mp3');
     const crashSound = new Audio('crash.mp3');
     const startSound = new Audio('start.mp3');
+    const jumpDoubleSound = new Audio('jump_double.mp3');
     
     // Initialize audio after user interaction
     function initializeAudio() {
@@ -68,6 +87,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.log("Audio still not available:", error);
             });
         }
+    }
+    
+    // Update parallax background
+    function updateParallax() {
+        // Different layers move at different speeds
+        bgPositions.stars -= gameSpeed * 0.1;
+        bgPositions.farCity -= gameSpeed * 0.2;
+        bgPositions.midCity -= gameSpeed * 0.4;
+        bgPositions.nearCity -= gameSpeed * 0.6;
+        bgPositions.grid -= gameSpeed * 0.8;
+        
+        // Apply new positions
+        bgLayers.stars.style.backgroundPosition = `${bgPositions.stars}px 0`;
+        bgLayers.farCity.style.backgroundPosition = `${bgPositions.farCity}px bottom`;
+        bgLayers.midCity.style.backgroundPosition = `${bgPositions.midCity}px bottom`;
+        bgLayers.nearCity.style.backgroundPosition = `${bgPositions.nearCity}px bottom`;
+        bgLayers.grid.style.backgroundPosition = `${bgPositions.grid}px bottom`;
     }
     
     // Create ground
@@ -86,7 +122,13 @@ document.addEventListener('DOMContentLoaded', () => {
             isJumping = true;
             verticalVelocity = jumpForce;
             jumpCount++;
-            playSound(jumpSound);
+            
+            // Different sound for double jump
+            if (jumpCount === 1) {
+                playSound(jumpSound);
+            } else {
+                playSound(jumpDoubleSound);
+            }
             
             // Add a rotation effect for double jump
             if (jumpCount === 2) {
@@ -651,6 +693,7 @@ document.addEventListener('DOMContentLoaded', () => {
             moveObstacles();
             movePlatforms();
             applyPhysics(timestamp);
+            updateParallax();
             requestAnimationFrame(gameLoop);
         } else {
             if (elementCheckInterval) {
@@ -674,6 +717,15 @@ document.addEventListener('DOMContentLoaded', () => {
         lastElementType = null;
         lastElementPosition = 0;
         initialElementsCreated = false;
+        
+        // Reset parallax positions
+        bgPositions = {
+            stars: 0,
+            farCity: 0,
+            midCity: 0,
+            nearCity: 0,
+            grid: 0
+        };
         
         // Reset physics variables
         jumpCount = 0;
