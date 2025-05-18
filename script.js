@@ -40,9 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastElementPosition = 0; 
     const GROUND_HEIGHT = 50; 
     let initialElementsCreated = false;
-    let playerHeight = GROUND_HEIGHT; // Track player's current height
-    let isFalling = false;
-    const GRAVITY = 5; // Gravity strength
 
     // Audio elements - preload but don't play until user interaction
     const jumpSound = new Audio('jump.mp3');
@@ -72,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Jump function
     function jump() {
-        if (!isJumping && !isGameOver && !isFalling) {
+        if (!isJumping && !isGameOver) {
             isJumping = true;
             player.classList.add('jump');
             playSound(jumpSound);
@@ -80,69 +77,8 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => {
                 player.classList.remove('jump');
                 isJumping = false;
-                // Check if player is still in the air after jump animation
-                checkPlayerSurface();
             }, 500);
         }
-    }
-    
-    // Check if player is on a surface (ground or platform)
-    function checkPlayerSurface() {
-        if (isJumping || isGameOver) return;
-        
-        const playerRect = player.getBoundingClientRect();
-        const gameAreaRect = gameArea.getBoundingClientRect();
-        
-        // Check if player is on ground
-        if (parseInt(player.style.bottom || 0) <= GROUND_HEIGHT) {
-            player.style.bottom = `${GROUND_HEIGHT}px`;
-            playerHeight = GROUND_HEIGHT;
-            isFalling = false;
-            return;
-        }
-        
-        // Check if player is on any platform
-        let onPlatform = false;
-        
-        for (const platform of platforms) {
-            const platformRect = platform.element.getBoundingClientRect();
-            
-            // Check if player is directly above platform with small tolerance
-            if (playerRect.left < platformRect.right - 5 &&
-                playerRect.right > platformRect.left + 5 &&
-                Math.abs((playerRect.bottom) - platformRect.top) < 15) {
-                
-                const newBottom = platform.height;
-                player.style.bottom = `${newBottom}px`;
-                playerHeight = newBottom;
-                onPlatform = true;
-                isFalling = false;
-                break;
-            }
-        }
-        
-        // Start falling if not on any platform
-        if (!onPlatform && !isJumping) {
-            isFalling = true;
-        }
-    }
-    
-    // Apply gravity
-    function applyGravity() {
-        if (!isFalling || isJumping || isGameOver) return;
-        
-        playerHeight -= GRAVITY;
-        
-        // Don't fall below ground
-        if (playerHeight < GROUND_HEIGHT) {
-            playerHeight = GROUND_HEIGHT;
-            isFalling = false;
-        }
-        
-        player.style.bottom = `${playerHeight}px`;
-        
-        // Check if player landed on a platform while falling
-        checkPlayerSurface();
     }
     
     // Create obstacle
@@ -270,9 +206,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 checkPlatformCollision(platform);
             }
         });
-        
-        // After moving platforms, check if player needs to fall
-        checkPlayerSurface();
     }
     
     // Generate level elements (obstacles and platforms)
@@ -407,7 +340,7 @@ document.addEventListener('DOMContentLoaded', () => {
             playerRect.right > platformRect.left &&
             playerRect.top < platformRect.bottom &&
             playerRect.bottom > platformRect.top
-        ) {
+        ) { 
             const minX = Math.min(playerRect.left, platformRect.left);
             const minY = Math.min(playerRect.top, platformRect.top);
             const maxX = Math.max(playerRect.right, platformRect.right);
@@ -421,7 +354,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const playerX = playerRect.left - minX;
             const playerY = playerRect.top - minY;
             const playerWidth = playerRect.width;
-            const playerRectHeight = playerRect.height; 
+            const playerHeight = playerRect.height;
             
             const platformX = platformRect.left - minX;
             const platformY = platformRect.top - minY;
@@ -429,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformHeight = platformRect.height;
             
             collisionCtx.globalCompositeOperation = 'source-over';
-            collisionCtx.drawImage(playerImg, playerX, playerY, playerWidth, playerRectHeight);
+            collisionCtx.drawImage(playerImg, playerX, playerY, playerWidth, playerHeight);
             
             const playerData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
@@ -440,38 +373,35 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
             if (hasPixelOverlap(playerData.data, platformData.data)) {
-                const playerBottomY = playerRect.bottom;
-                const playerCenterY = playerRect.top + playerRect.height / 2;
+                const playerBottom = playerRect.bottom;
                 const platformTop = platformRect.top;
+                const playerTop = playerRect.top;
+
+                const landingTolerance = 10; 
                 
-                const isGeometricLanding =
-                    (playerBottomY <= platformTop + 20) && 
-                    (playerCenterY < platformTop + 10);
-                    
-                if (isGeometricLanding) {
+                const isPlayerFootingCorrect = 
+                    playerBottom >= platformTop && 
+                    playerBottom <= platformTop + landingTolerance;
+
+                const isPlayerVerticallyPositionedForLanding = playerTop < platformTop + (playerHeight * 0.25);
+
+                const horizontalOverlap = Math.max(0, Math.min(playerRect.right, platformRect.right) - Math.max(playerRect.left, platformRect.left));
+                const sufficientHorizontalOverlap = horizontalOverlap > playerWidth * 0.3; 
+
+                if (isPlayerFootingCorrect && isPlayerVerticallyPositionedForLanding && sufficientHorizontalOverlap) {
                     const gameAreaRect = gameArea.getBoundingClientRect();
-                    const platformTopRelativeToGameArea = platformTop - gameAreaRect.top;
-                    const newBottom = gameAreaRect.height - platformTopRelativeToGameArea;
+                    const platformTopRelativeToGameArea = platformRect.top - gameAreaRect.top;
                     
-                    player.style.bottom = `${newBottom}px`;
-                    playerHeight = newBottom; 
-                    isFalling = false;
+                    player.style.bottom = `${gameAreaRect.height - platformTopRelativeToGameArea}px`;
                     
                     if (player.classList.contains('jump')) {
-                        player.classList.remove('jump');
+                        player.classList.remove('jump'); 
                     }
                     if (isJumping) {
-                        isJumping = false;
+                        isJumping = false; 
                     }
-                } 
-                else {
-                    const significantHorizontalOverlap = 
-                        (playerRect.right > platformRect.left + 10) && 
-                        (playerRect.left < platformRect.right - 10);
-                        
-                    if (significantHorizontalOverlap) {
-                        gameOver();
-                    }
+                } else {
+                    gameOver();
                 }
             }
         }
@@ -544,7 +474,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isGameOver) {
                 moveObstacles();
                 movePlatforms();
-                applyGravity(); // Apply gravity in each frame
                 requestAnimationFrame(gameLoop);
             } else {
                 clearInterval(elementCheckInterval);
@@ -568,9 +497,6 @@ document.addEventListener('DOMContentLoaded', () => {
         lastElementType = null;
         lastElementPosition = 0;
         initialElementsCreated = false;
-        playerHeight = GROUND_HEIGHT;
-        isFalling = false;
-        player.style.bottom = `${GROUND_HEIGHT}px`;
         
         if (ground) {
             ground.remove();
