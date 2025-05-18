@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Game variables
     let isJumping = false;
+    let isFalling = false;
     let isGameOver = false;
     let score = 0;
     let gameSpeed = 5;
@@ -340,7 +341,7 @@ document.addEventListener('DOMContentLoaded', () => {
             playerRect.right > platformRect.left &&
             playerRect.top < platformRect.bottom &&
             playerRect.bottom > platformRect.top
-        ) { 
+        ) {
             const minX = Math.min(playerRect.left, platformRect.left);
             const minY = Math.min(playerRect.top, platformRect.top);
             const maxX = Math.max(playerRect.right, platformRect.right);
@@ -373,35 +374,39 @@ document.addEventListener('DOMContentLoaded', () => {
             const platformData = collisionCtx.getImageData(0, 0, collisionCanvas.width, collisionCanvas.height);
             
             if (hasPixelOverlap(playerData.data, platformData.data)) {
-                const playerBottom = playerRect.bottom;
+                const playerBottomY = playerRect.bottom;
+                const playerCenterY = playerRect.top + playerRect.height / 2;
                 const platformTop = platformRect.top;
-                const playerTop = playerRect.top;
-
-                const landingTolerance = 10; 
                 
-                const isPlayerFootingCorrect = 
-                    playerBottom >= platformTop && 
-                    playerBottom <= platformTop + landingTolerance;
-
-                const isPlayerVerticallyPositionedForLanding = playerTop < platformTop + (playerHeight * 0.25);
-
-                const horizontalOverlap = Math.max(0, Math.min(playerRect.right, platformRect.right) - Math.max(playerRect.left, platformRect.left));
-                const sufficientHorizontalOverlap = horizontalOverlap > playerWidth * 0.3; 
-
-                if (isPlayerFootingCorrect && isPlayerVerticallyPositionedForLanding && sufficientHorizontalOverlap) {
-                    const gameAreaRect = gameArea.getBoundingClientRect();
-                    const platformTopRelativeToGameArea = platformRect.top - gameAreaRect.top;
+                const isGeometricLanding =
+                    (playerBottomY <= platformTop + 20) && 
+                    (playerCenterY < platformTop + 10);
                     
-                    player.style.bottom = `${gameAreaRect.height - platformTopRelativeToGameArea}px`;
+                if (isGeometricLanding) {
+                    const gameAreaRect = gameArea.getBoundingClientRect();
+                    const platformTopRelativeToGameArea = platformTop - gameAreaRect.top;
+                    const newBottom = gameAreaRect.height - platformTopRelativeToGameArea;
+                    
+                    player.style.bottom = `${newBottom}px`;
                     
                     if (player.classList.contains('jump')) {
-                        player.classList.remove('jump'); 
+                        player.classList.remove('jump');
                     }
                     if (isJumping) {
-                        isJumping = false; 
+                        isJumping = false;
                     }
-                } else {
-                    gameOver();
+                    if (isFalling) {
+                        isFalling = false;
+                    }
+                } 
+                else {
+                    const significantHorizontalOverlap = 
+                        (playerRect.right > platformRect.left + 10) && 
+                        (playerRect.left < platformRect.right - 10);
+                        
+                    if (significantHorizontalOverlap) {
+                        gameOver();
+                    }
                 }
             }
         }
@@ -446,6 +451,89 @@ document.addEventListener('DOMContentLoaded', () => {
         gameOverScreen.classList.remove('hidden');
     }
     
+    // Apply gravity
+    function applyGravity() {
+        if (isJumping || isGameOver) return;
+        
+        const playerRect = player.getBoundingClientRect();
+        const playerBottom = parseInt(player.style.bottom) || GROUND_HEIGHT;
+        const playerLeft = playerRect.left;
+        const playerRight = playerRect.right;
+        
+        // Default position is ground level
+        let highestPlatformBottom = GROUND_HEIGHT;
+        let isOnPlatform = false;
+        
+        // Check if player is currently on any platform
+        for (const platform of platforms) {
+            const platformRect = platform.element.getBoundingClientRect();
+            
+            // Only consider platforms that are directly beneath the player
+            if (platformRect.left < playerRight && 
+                platformRect.right > playerLeft && 
+                Math.abs(playerRect.bottom - platformRect.top) < 5) {
+                
+                const platformBottom = platform.height;
+                if (platformBottom > highestPlatformBottom) {
+                    highestPlatformBottom = platformBottom;
+                }
+                isOnPlatform = true;
+            }
+        }
+        
+        // If player's bottom position is higher than ground/platform and not jumping, apply gravity
+        if (playerBottom > highestPlatformBottom && !isOnPlatform) {
+            if (!isFalling) {
+                isFalling = true;
+            }
+            
+            // Gravity effect - fall speed
+            const fallSpeed = 6;
+            const newBottom = Math.max(highestPlatformBottom, playerBottom - fallSpeed);
+            player.style.bottom = `${newBottom}px`;
+            
+            // Check if we've landed
+            if (newBottom === highestPlatformBottom) {
+                isFalling = false;
+            }
+        }
+    }
+    
+    // Function for game loop
+    function gameLoop() {
+        if (!isGameOver) {
+            moveObstacles();
+            movePlatforms();
+            applyGravity();
+            requestAnimationFrame(gameLoop);
+        } else {
+            clearInterval(elementCheckInterval);
+        }
+    }
+    
+    // Reset game
+    function resetGame() {
+        isGameOver = false;
+        isJumping = false;
+        isFalling = false;
+        score = 0;
+        gameSpeed = 5;
+        obstacles.forEach(obstacle => obstacle.element.remove());
+        obstacles = [];
+        platforms.forEach(platform => platform.element.remove());
+        platforms = [];
+        scoreDisplay.textContent = score;
+        lastElementType = null;
+        lastElementPosition = 0;
+        initialElementsCreated = false;
+        
+        if (ground) {
+            ground.remove();
+        }
+        
+        player.style.bottom = `${GROUND_HEIGHT}px`;
+    }
+    
     // Start game
     function startGame() {
         startScreen.classList.add('hidden');
@@ -470,37 +558,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
         scoreInterval = setInterval(updateScore, 100);
         
-        function gameLoop() {
-            if (!isGameOver) {
-                moveObstacles();
-                movePlatforms();
-                requestAnimationFrame(gameLoop);
-            } else {
-                clearInterval(elementCheckInterval);
-            }
-        }
-        
         gameLoop();
         playSound(startSound);
-    }
-    
-    // Reset game
-    function resetGame() {
-        isGameOver = false;
-        score = 0;
-        gameSpeed = 5;
-        obstacles.forEach(obstacle => obstacle.element.remove());
-        obstacles = [];
-        platforms.forEach(platform => platform.element.remove());
-        platforms = [];
-        scoreDisplay.textContent = score;
-        lastElementType = null;
-        lastElementPosition = 0;
-        initialElementsCreated = false;
-        
-        if (ground) {
-            ground.remove();
-        }
     }
     
     // Play sound safely
